@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOEIC 単語学習（ランダム出題）</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #f6f8fb; color: #162032; }
+    .card { background: #fff; border: 1px solid #dbe3ef; border-radius: 14px; padding: 20px; }
+    .word { font-size: 30px; font-weight: 700; margin: 8px 0; }
+    .meaning { font-size: 18px; margin: 12px 0; display: none; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    button { padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+    button.primary { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    .meta { color: #5c6b82; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="meta" id="meta">読み込み中...</div>
+    <div class="word" id="word"></div>
+    <div class="meaning" id="meaning"></div>
+    <div class="btns">
+      <button class="primary" id="flipBtn">解答を表示</button>
+      <button id="shuffleBtn">再シャッフル</button>
+      <button id="reviewOnlyBtn">要復習のみ: OFF</button>
+      <button id="okBtn">覚えた</button>
+      <button id="ngBtn">要復習</button>
+      <button id="nextBtn">次へ</button>
+    </div>
+    <div class="btns">
+      <button id="exportBtn">履歴JSON書き出し</button>
+      <button id="importBtn">履歴JSON読み込み</button>
+    </div>
+    <textarea id="io" rows="4" style="width:100%; margin-top:8px;" placeholder="履歴バックアップ用JSON"></textarea>
+  </div>
+
+<script>
+const STORAGE_KEY = "toeic_github_vocab_progress_v1";
+let allWords = [];
+let queue = [];
+let idx = 0;
+let showBack = false;
+let reviewOnly = false;
+let progress = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function rebuildQueue() {
+  const base = reviewOnly ? allWords.filter(w => progress[w.id] === "review") : allWords;
+  queue = shuffle(base.length ? base : allWords);
+  idx = 0;
+  showBack = false;
+  render();
+}
+
+function saveProgress() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+}
+
+function render() {
+  if (!queue.length) return;
+  const cur = queue[idx];
+  const st = progress[cur.id] || "new";
+  document.getElementById("meta").textContent =
+    `#${cur.number} (${idx + 1}/${queue.length}) / 出典: ${cur.source} / 状態: ${st}`;
+  document.getElementById("word").textContent = cur.word;
+  const m = document.getElementById("meaning");
+  m.textContent = cur.meaning;
+  m.style.display = showBack ? "block" : "none";
+  document.getElementById("reviewOnlyBtn").textContent = `要復習のみ: ${reviewOnly ? "ON" : "OFF"}`;
+}
+
+document.getElementById("flipBtn").onclick = () => { showBack = !showBack; render(); };
+document.getElementById("shuffleBtn").onclick = () => rebuildQueue();
+document.getElementById("reviewOnlyBtn").onclick = () => { reviewOnly = !reviewOnly; rebuildQueue(); };
+document.getElementById("okBtn").onclick = () => { progress[queue[idx].id] = "done"; saveProgress(); render(); };
+document.getElementById("ngBtn").onclick = () => { progress[queue[idx].id] = "review"; saveProgress(); render(); };
+document.getElementById("nextBtn").onclick = () => { idx = (idx + 1) % queue.length; showBack = false; render(); };
+document.getElementById("exportBtn").onclick = () => { document.getElementById("io").value = JSON.stringify(progress, null, 2); };
+document.getElementById("importBtn").onclick = () => {
+  try {
+    progress = JSON.parse(document.getElementById("io").value);
+    saveProgress();
+    rebuildQueue();
+  } catch { alert("JSONが不正です"); }
+};
+
+(async () => {
+  const res = await fetch(`./vocab.json?t=${Date.now()}`);
+  const data = await res.json();
+  allWords = data.items || [];
+  rebuildQueue();
+})();
+</script>
+</body>
+</html>
