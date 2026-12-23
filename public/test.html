@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOEIC 単語学習アプリ（履歴バックアップ対応）</title>
+  <style>
+    :root { --bg:#f6f8fb; --card:#fff; --ink:#162032; --muted:#5c6b82; --accent:#1d4ed8; --ok:#0f766e; --warn:#b45309; --border:#dbe3ef; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); padding:16px; }
+    .wrap { max-width:760px; margin:0 auto; }
+    .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .stats { display:flex; gap:10px; font-size:14px; color:var(--muted); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; box-shadow:0 4px 16px rgba(15,23,42,.05); }
+    .word { font-size:28px; font-weight:700; margin:4px 0; }
+    .meta { color:var(--muted); font-size:14px; margin-bottom:12px; }
+    .meaning { font-size:18px; font-weight:600; margin:12px 0; }
+    .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    button { border:1px solid var(--border); background:#fff; color:var(--ink); padding:10px 14px; border-radius:10px; font-size:14px; cursor:pointer; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    button.ok { background:var(--ok); color:#fff; border-color:var(--ok); }
+    button.warn { background:var(--warn); color:#fff; border-color:var(--warn); }
+    .notice { font-size:12px; color:var(--muted); margin-top:10px; }
+    textarea { width:100%; min-height:90px; margin-top:10px; border:1px solid var(--border); border-radius:10px; padding:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <strong>TOEIC 単語学習（toeicの学習）</strong>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div class="card">
+    <div class="meta" id="meta"></div>
+    <div class="word" id="word"></div>
+    <div class="meta" id="ipa"></div>
+    <div class="meaning" id="meaning" style="display:none;"></div>
+    <div id="note" style="display:none; font-size:14px; color:#334155;"></div>
+
+    <div class="btns">
+      <button class="primary" id="flipBtn">解答を表示</button>
+      <button class="ok" id="masterBtn">覚えた</button>
+      <button class="warn" id="reviewBtn">要復習</button>
+      <button id="speakBtn">発音</button>
+      <button id="prevBtn">前へ</button>
+      <button id="nextBtn">次へ</button>
+    </div>
+
+    <div class="btns">
+      <button id="exportBtn">履歴を書き出し(JSON)</button>
+      <button id="importBtn">履歴を読み込み</button>
+    </div>
+    <textarea id="ioBox" placeholder="ここに履歴JSONが出力されます。復元時は貼り付けて「履歴を読み込み」を押してください。"></textarea>
+    <div class="notice" id="storageStatus"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "toeic_notebook_progress_v1";
+const VOCAB = [
+  { id:"008", word:"entrepreneur", ipa:"[ɑ̀ːntrəprənə́ːr]", meaning:"【名】起業家", note:"派生語: entrepreneurial（起業家としての）" },
+  { id:"015", word:"type", ipa:"[tɑ́ip]", meaning:"【名】型・種類 【動】入力する", note:"type up the meeting minutes（議事録をタイプして仕上げる）" },
+  { id:"016", word:"stream", ipa:"[stríːm]", meaning:"【名】流れ 【動】配信する", note:"live-streaming / streaming" },
+  { id:"027", word:"unanimous", ipa:"[juːnǽnəməs]", meaning:"【形】満場一致の", note:"冠詞は a unanimous decision（発音は子音扱い）" },
+  { id:"028", word:"state-of-the-art", ipa:"[stèitəvðiːɑ́ːrt]", meaning:"【形】最新式の・最先端の", note:"類義語: cutting-edge" },
+  { id:"128", word:"respective", ipa:"[rispéktiv]", meaning:"【形】それぞれの", note:"副詞: respectively" },
+  { id:"159", word:"enclose", ipa:"[inklóuz]", meaning:"【動】同封する", note:"Enclosed is the application form..." },
+  { id:"160", word:"substitute", ipa:"[sʌ́bstətjùːt]", meaning:"【動】代わりに使う 【名】代用品", note:"substitute A for B / substitute for ~" },
+  { id:"171", word:"handle", ipa:"[hǽndl]", meaning:"【動】扱う・対処する", note:"handle with care / ≒ manage" },
+  { id:"172", word:"head", ipa:"[héd]", meaning:"【名】長・頭 【動】率いる・進む", note:"head a committee / head office" },
+  { id:"187", word:"gauge", ipa:"[géidʒ]", meaning:"【名】尺度 【動】測定する・判断する", note:"gauge whether ~ is feasible" },
+  { id:"199", word:"screen", ipa:"[skríːn]", meaning:"【名】画面・選考 【動】選考する・検査する", note:"screen candidates / baggage screening" }
+];
+
+let memoryProgress = {};
+let storageAvailable = true;
+let idx = 0;
+let showBack = false;
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) memoryProgress = JSON.parse(raw);
+  } catch (e) {
+    storageAvailable = false;
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryProgress));
+    storageAvailable = true;
+  } catch (e) {
+    storageAvailable = false;
+  }
+  updateStatus();
+}
+
+function updateStatus() {
+  const el = document.getElementById("storageStatus");
+  el.textContent = storageAvailable
+    ? "保存先: ブラウザの localStorage（URLや開くアプリが変わると別履歴になります）"
+    : "警告: localStorage に保存できません。下のJSON書き出しで履歴を控えてください。";
+}
+
+function render() {
+  const item = VOCAB[idx];
+  const st = memoryProgress[item.id] || "new";
+  document.getElementById("meta").textContent = `#${item.id} (${idx + 1}/${VOCAB.length}) / 状態: ${st}`;
+  document.getElementById("word").textContent = item.word;
+  document.getElementById("ipa").textContent = item.ipa;
+  document.getElementById("meaning").textContent = item.meaning;
+  document.getElementById("note").textContent = item.note;
+  document.getElementById("meaning").style.display = showBack ? "block" : "none";
+  document.getElementById("note").style.display = showBack ? "block" : "none";
+
+  const okCount = Object.values(memoryProgress).filter(v => v === "done").length;
+  const revCount = Object.values(memoryProgress).filter(v => v === "review").length;
+  document.getElementById("stats").textContent = `習得: ${okCount} / 要復習: ${revCount}`;
+  updateStatus();
+}
+
+document.getElementById("flipBtn").onclick = () => { showBack = !showBack; render(); };
