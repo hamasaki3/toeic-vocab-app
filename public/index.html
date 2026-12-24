@@ -1,18 +1,748 @@
-.ex-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOEIC 単語＆重要語法アプリ</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --ink: #162032;
+      --muted: #5c6b82;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #0f766e;
+      --warn: #b45309;
+      --ng: #b91c1c;
+      --border: #dbe3ef;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 16px;
+      line-height: 1.6;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .stats { font-size: 13px; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .meta { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .word { font-size: 28px; font-weight: 700; margin: 4px 0; }
+    .ipa {
+      font-size: 14px;
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-bottom: 10px;
+    }
+    .meaning { font-size: 18px; font-weight: 600; margin: 12px 0 8px; }
+    .sec-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 14px 0 6px;
+      letter-spacing: 0.03em;
+    }
+    .pos-list { display: flex; flex-direction: column; gap: 4px; }
+    .pos-row { display: flex; gap: 8px; align-items: baseline; }
+    .pos-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .examples { display: grid; gap: 8px; }
+    .ex-card {
+      border-left: 3px solid var(--accent);
+      background: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 0 8px 8px 0;
+    }
+    .ex-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ex-en { font-weight: 600; }
+    .ex-ja { font-size: 14px; color: var(--ink); }
+    .ex-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .ex-speak-btn {
+      flex-shrink: 0;
+      padding: 3px 9px;
+      font-size: 12px;
+      border-radius: 8px;
+      line-height: 1.4;
+    }
+    .ex-speak-btn.is-speaking {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 12px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .note { font-size: 14px; color: #334155; white-space: pre-line; }
+    .note-list { margin: 0; padding-left: 18px; font-size: 14px; color: #334155; }
+    .note-list li { margin-bottom: 4px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      padding: 9px 13px;
+      border-radius: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+    button.warn { background: var(--warn); color: #fff; border-color: var(--warn); }
+    .choices { display: grid; gap: 8px; margin-top: 12px; }
+    .choice { text-align: left; padding: 12px 14px; font-weight: 500; }
+    .choice.correct { background: #ecfdf5; border-color: var(--ok); color: var(--ok); }
+    .choice.wrong { background: #fef2f2; border-color: var(--ng); color: var(--ng); }
+    .grammar-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #fcfdff;
+    }
+    .grammar-title { font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+    .grammar-pattern {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    details.raw { margin-top: 10px; }
+    details.raw summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+    pre.raw-pre {
+      margin: 6px 0 0;
+      padding: 10px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    textarea {
+      width: 100%;
+      min-height: 76px;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 12px;
+    }
+    .notice { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    select, input[type="search"] {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 13px;
+    }
+    input[type="search"] { flex: 1; min-width: 200px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <strong>TOEIC 単語＆重要語法</strong>
+    <div class="stats" id="stats">読み込み中...</div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="flash">フラッシュカード</button>
+    <button type="button" class="tab" data-tab="quiz">4択クイズ</button>
+    <button type="button" class="tab" data-tab="grammar">重要語法</button>
+  </nav>
+
+  <div class="filter-row">
+    <input type="search" id="search-input" placeholder="単語・意味・例文・解説で絞り込み..." />
+    <select id="source-filter">
+      <option value="">すべてのソース</option>
+    </select>
+  </div>
+
+  <!-- フラッシュカード -->
+  <section class="card" id="panel-flash">
+    <div class="meta" id="fc-meta"></div>
+    <div class="word" id="fc-word"></div>
+    <div class="ipa" id="fc-ipa"></div>
+    <div id="fc-back" style="display:none;"></div>
+    <div class="btns">
+      <button type="button" class="primary" id="fc-flip">解答を表示</button>
+      <button type="button" id="fc-speak">発音</button>
+      <button type="button" id="fc-shuffle">シャッフル</button>
+      <button type="button" id="fc-review-only">要復習のみ: OFF</button>
+      <button type="button" class="ok" id="fc-ok">覚えた</button>
+      <button type="button" class="warn" id="fc-ng">要復習</button>
+      <button type="button" id="fc-next">次へ</button>
+    </div>
+  </section>
+
+  <!-- 4択クイズ -->
+  <section class="card" id="panel-quiz" style="display:none;">
+    <div class="meta" id="qz-meta"></div>
+    <div class="word" id="qz-prompt"></div>
+    <div class="ipa" id="qz-ipa"></div>
+    <div class="choices" id="qz-choices"></div>
+    <div id="qz-explain" style="margin-top:12px;"></div>
+    <div class="btns">
+      <button type="button" class="warn" id="qz-mark-ng">この問題を要復習</button>
+      <button type="button" class="primary" id="qz-next">次の問題</button>
+    </div>
+  </section>
+
+  <!-- 重要語法 -->
+  <section class="card" id="panel-grammar" style="display:none;">
+    <div class="btns" style="margin-top:0; margin-bottom:12px;">
+      <button type="button" class="primary" id="gr-quiz-btn">語法4択を1問出す</button>
+      <button type="button" id="gr-toggle-all">例文・補足 表示切替</button>
+    </div>
+    <div id="gr-quiz-box" class="grammar-item" style="display:none;"></div>
+    <div id="gr-list"></div>
+  </section>
+
+  <!-- 履歴バックアップ -->
+  <section class="card" style="margin-top:12px;">
+    <div class="btns" style="margin-top:0;">
+      <button type="button" id="export-btn">履歴JSON書き出し</button>
+      <button type="button" id="import-btn">履歴JSON読み込み</button>
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; padding:9px 13px; border:1px solid var(--border); border-radius:10px; background:#fff;">
+        vocab.json読込
+        <input type="file" id="json-file-input" accept=".json,application/json" hidden />
+      </label>
+    </div>
+    <textarea id="io-box" placeholder="進捗バックアップ用JSON"></textarea>
+    <div class="notice" id="source-status"></div>
+  </section>
+</div>
+
+<script>
+const STORAGE_KEY = "toeic_github_vocab_progress_v2";
+const FALLBACK_WORDS = [
+  {
+    id: "008", number: "008", kind: "vocab", word: "entrepreneur",
+    pronunciation: "[ɑ̀ːntrəprənə́ːr]", meaning: "[名] 起業家",
+    meanings: [{ pos: "名", text: "起業家" }],
+    examples: [
+      { en: "a serial entrepreneur", ja: "連続起業家", note: "" },
+      { en: "a Silicon Valley entrepreneur", ja: "シリコンバレーの起業家", note: "" }
+    ],
+    derivatives: [{ pos: "形", word: "entrepreneurial", meaning: "起業家としての" }],
+    synonyms: [], notes: ["enterprise と同語源"], source: "fallback"
+  },
+  {
+    id: "027", number: "027", kind: "vocab", word: "unanimous",
+    pronunciation: "[juːnǽnəməs]", meaning: "[形] 満場一致の",
+    meanings: [{ pos: "形", text: "満場一致の" }],
+    examples: [{ en: "reach a unanimous decision", ja: "満場一致の決定に至る", note: "" }],
+    derivatives: [{ pos: "副", word: "unanimously", meaning: "満場一致で" }],
+    synonyms: [], notes: ["a unanimous decision（冠詞は a）"], source: "fallback"
+  },
+  {
+    id: "028", number: "028", kind: "vocab", word: "state-of-the-art",
+    pronunciation: "[stèitəvðiːɑ́ːrt]", meaning: "[形] 最新式の・最先端の",
+    meanings: [{ pos: "形", text: "最新式の・最先端の" }],
+    examples: [{ en: "state-of-the-art technology", ja: "最新技術", note: "" }],
+    derivatives: [], synonyms: [{ pos: "形", word: "cutting-edge", meaning: "最先端の" }],
+    notes: [], source: "fallback"
+  },
+  {
+    id: "083", number: "083", kind: "vocab", word: "complimentary",
+    pronunciation: "[kɑ̀mpləméntəri]", meaning: "[形] 無料の",
+    meanings: [{ pos: "形", text: "無料の" }],
+    examples: [{ en: "offer complimentary beverages", ja: "無料の飲み物を提供する", note: "" }],
+    derivatives: [], synonyms: [], notes: ["compliment（褒め言葉）由来"], source: "fallback"
+  }
+];
+
+const FALLBACK_GRAMMAR = [
+  {
+    id: "tell", kind: "grammar",
+    word: "重要語法③ tell型",
+    pattern: "tell 人 of ~ / tell 人 that ~ / tell 人 to ~",
+    answer: "of",
+    question: "The manager told the team _____ the schedule change.",
+    choices: ["of", "for", "to", "with"],
+    examples: [{ en: "The manager told the team of the schedule change.", ja: "マネジャーはチームに予定変更を伝えた。", note: "" }],
+    notes: ["人に内容・事実を知らせる基本パターン。"],
+    source: "fallback"
+  }
+];
+
+let allWords = [];
+let grammarList = [];
+let queue = [];
+let fcIdx = 0;
+let fcShowBack = false;
+let reviewOnly = false;
+let searchQuery = "";
+let sourceFilter = "";
+let currentQuiz = null;
+let showGrammarNotes = true;
+let activeSpeakBtn = null;
+let progress = loadProgress();
+
+function loadProgress() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
 }
-.ex-speak-btn {
-  flex-shrink: 0;
-  padding: 3px 9px;
-  font-size: 12px;
-  border-radius: 8px;
-  line-height: 1.4;
+
+const esc = (s = "") =>
+  String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const shuffle = (arr) => {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+function clearSpeakingState() {
+  if (activeSpeakBtn) {
+    activeSpeakBtn.classList.remove("is-speaking");
+    activeSpeakBtn.textContent = "再生";
+    activeSpeakBtn = null;
+  }
 }
-.ex-speak-btn.is-speaking {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
+
+function speakEnglish(text, btn = null) {
+  if (!text) return;
+  if (!("speechSynthesis" in window)) {
+    document.getElementById("source-status").textContent =
+      "このブラウザは音声読み上げ（Web Speech API）に非対応です。";
+    return;
+  }
+  const wasSameButton = btn && activeSpeakBtn === btn;
+  speechSynthesis.cancel();
+  clearSpeakingState();
+  if (wasSameButton) return;
+
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = "en-US";
+  utter.rate = 0.95;
+
+  if (btn) {
+    activeSpeakBtn = btn;
+    btn.classList.add("is-speaking");
+    btn.textContent = "停止";
+  }
+  utter.onend = clearSpeakingState;
+  utter.onerror = clearSpeakingState;
+  speechSynthesis.speak(utter);
 }
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".ex-speak-btn");
+  if (!btn) return;
+  speakEnglish(btn.getAttribute("data-speak-en"), btn);
+});
+
+function normalizeItem(item) {
+  const pronunciation = item.pronunciation || item.ipa || "";
+  const meanings = Array.isArray(item.meanings) && item.meanings.length
+    ? item.meanings
+    : item.meaning ? [{ pos: "", text: item.meaning }] : [];
+  const meaning = item.meaning || meanings.map((m) => (m.pos ? `[${m.pos}] ${m.text}` : m.text)).join(" / ");
+  const notes = Array.isArray(item.notes) && item.notes.length
+    ? item.notes
+    : item.note ? [item.note] : [];
+  return {
+    ...item,
+    id: item.id || `${item.source || "item"}#${item.number || item.word}`,
+    pronunciation,
+    meaning,
+    meanings,
+    examples: Array.isArray(item.examples) ? item.examples : [],
+    derivatives: Array.isArray(item.derivatives) ? item.derivatives : [],
+    synonyms: Array.isArray(item.synonyms) ? item.synonyms : [],
+    notes,
+  };
+}
+
+function renderDetailsHtml(item) {
+  const parts = [];
+
+  if (item.meanings.length) {
+    parts.push(
+      `<div class="sec-title">意味・品詞</div><div class="pos-list">` +
+      item.meanings.map((m) =>
+        `<div class="pos-row">${m.pos ? `<span class="pos-badge">${esc(m.pos)}</span>` : ""}<span>${esc(m.text)}</span></div>`
+      ).join("") +
+      `</div>`
+    );
+  } else if (item.meaning) {
+    parts.push(`<div class="meaning">${esc(item.meaning)}</div>`);
+  }
+
+  if (item.examples.length) {
+    parts.push(
+      `<div class="sec-title">例文・フレーズ</div><div class="examples">` +
+      item.examples.map((ex) => {
+        const speakBtn = ex.en
+          ? `<button type="button" class="ex-speak-btn" data-speak-en="${esc(ex.en)}" aria-label="例文を再生">再生</button>`
+          : "";
+        return `<div class="ex-card">
+          <div class="ex-head">
+            ${ex.en ? `<div class="ex-en">${esc(ex.en)}</div>` : ""}
+            ${speakBtn}
+          </div>
+          ${ex.ja ? `<div class="ex-ja">${esc(ex.ja)}</div>` : ""}
+          ${ex.note ? `<div class="ex-note">${esc(ex.note)}</div>` : ""}
+        </div>`;
+      }).join("") +
+      `</div>`
+    );
+  }
+
+  const renderChips = (title, list) => {
+    if (!list.length) return "";
+    return (
+      `<div class="sec-title">${esc(title)}</div><div class="chips">` +
+      list.map((r) =>
+        `<span class="chip">${r.pos ? `[${esc(r.pos)}] ` : ""}<strong>${esc(r.word || "")}</strong>${r.meaning ? ` — ${esc(r.meaning)}` : ""}</span>`
+      ).join("") +
+      `</div>`
+    );
+  };
+  parts.push(renderChips("派生語・関連語", item.derivatives));
+  parts.push(renderChips("類義語", item.synonyms));
+
+  if (item.notes.length) {
+    parts.push(
+      `<div class="sec-title">解説・ポイント</div><ul class="note-list">` +
+      item.notes.map((n) => `<li>${esc(n)}</li>`).join("") +
+      `</ul>`
+    );
+  }
+  if (item.sourceMeta) {
+    parts.push(`<div class="notice">出典: ${esc(item.sourceMeta)}</div>`);
+  }
+  if (item.rawMarkdown) {
+    parts.push(`<details class="raw"><summary>原文Markdown</summary><pre class="raw-pre">${esc(item.rawMarkdown)}</pre></details>`);
+  }
+  return parts.join("");
+}
+
+function saveProgress() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+  renderStats();
+}
+
+function renderStats() {
+  const done = Object.values(progress).filter((v) => v === "done").length;
+  const rev = Object.values(progress).filter((v) => v === "review").length;
+  document.getElementById("stats").textContent =
+    `収録: ${allWords.length}語 / 語法: ${grammarList.length}件 / 習得: ${done} / 要復習: ${rev}`;
+}
+
+function getFilteredWords() {
+  const q = searchQuery.toLowerCase();
+  return allWords.filter((w) => {
+    if (sourceFilter && w.source !== sourceFilter) return false;
+    if (reviewOnly && progress[w.id] !== "review") return false;
+    if (!q) return true;
+    const hay = [
+      w.number, w.word, w.pronunciation, w.meaning, w.source,
+      ...w.examples.map((e) => `${e.en} ${e.ja} ${e.note}`),
+      ...w.derivatives.map((r) => `${r.pos} ${r.word} ${r.meaning}`),
+      ...w.synonyms.map((r) => `${r.pos} ${r.word} ${r.meaning}`),
+      ...w.notes,
+    ].filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.onclick = () => {
+    speechSynthesis?.cancel?.();
+    clearSpeakingState();
+    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    const t = btn.dataset.tab;
+    document.getElementById("panel-flash").style.display = t === "flash" ? "block" : "none";
+    document.getElementById("panel-quiz").style.display = t === "quiz" ? "block" : "none";
+    document.getElementById("panel-grammar").style.display = t === "grammar" ? "block" : "none";
+    if (t === "quiz" && !currentQuiz) buildQuizQuestion();
+  };
+});
+
+function rebuildQueue() {
+  const base = getFilteredWords();
+  queue = shuffle(base.length ? base : allWords);
+  fcIdx = 0;
+  fcShowBack = false;
+  renderFlash();
+}
+
+function renderFlash() {
+  if (!queue.length) return;
+  const cur = queue[fcIdx % queue.length];
+  const st = progress[cur.id] || "new";
+  document.getElementById("fc-meta").textContent =
+    `#${cur.number || cur.id} (${(fcIdx % queue.length) + 1}/${queue.length}) / 出典: ${cur.source || "-"} / 状態: ${st}`;
+  document.getElementById("fc-word").textContent = cur.word;
+  document.getElementById("fc-ipa").textContent = cur.pronunciation || "";
+  const back = document.getElementById("fc-back");
+  back.innerHTML = renderDetailsHtml(cur);
+  back.style.display = fcShowBack ? "block" : "none";
+  document.getElementById("fc-review-only").textContent = `要復習のみ: ${reviewOnly ? "ON" : "OFF"}`;
+}
+
+document.getElementById("fc-flip").onclick = () => { fcShowBack = !fcShowBack; renderFlash(); };
+document.getElementById("fc-shuffle").onclick = rebuildQueue;
+document.getElementById("fc-review-only").onclick = () => { reviewOnly = !reviewOnly; rebuildQueue(); };
+document.getElementById("fc-ok").onclick = () => { if (queue.length) { progress[queue[fcIdx % queue.length].id] = "done"; saveProgress(); renderFlash(); } };
+document.getElementById("fc-ng").onclick = () => { if (queue.length) { progress[queue[fcIdx % queue.length].id] = "review"; saveProgress(); renderFlash(); } };
+document.getElementById("fc-next").onclick = () => {
+  if (queue.length) {
+    speechSynthesis?.cancel?.();
+    clearSpeakingState();
+    fcIdx = (fcIdx + 1) % queue.length;
+    fcShowBack = false;
+    renderFlash();
+  }
+};
+document.getElementById("fc-speak").onclick = function () {
+  const cur = queue[fcIdx % queue.length];
+  if (cur) speakEnglish(cur.word, this);
+};
+
+function buildQuizQuestion() {
+  const candidates = getFilteredWords().filter((w) => w.meaning);
+  const poolSource = candidates.length >= 4 ? candidates : allWords.filter((w) => w.meaning);
+  if (poolSource.length < 4) return;
+  const pool = shuffle(poolSource);
+  const target = pool[0];
+  const distractors = [];
+  for (const w of pool.slice(1)) {
+    if (w.meaning !== target.meaning && !distractors.includes(w.meaning)) {
+      distractors.push(w.meaning);
+    }
+    if (distractors.length === 3) break;
+  }
+  const options = shuffle([target.meaning, ...distractors]);
+  currentQuiz = { target, options, answered: false };
+
+  document.getElementById("qz-meta").textContent = `出典: ${target.source || "-"} / #${target.number || target.id}`;
+  document.getElementById("qz-prompt").textContent = target.word;
+  document.getElementById("qz-ipa").textContent = target.pronunciation || "";
+  document.getElementById("qz-explain").innerHTML = "";
+
+  const box = document.getElementById("qz-choices");
+  box.innerHTML = "";
+  options.forEach((opt) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "choice";
+    b.textContent = opt;
+    b.onclick = () => {
+      if (currentQuiz.answered) return;
+      currentQuiz.answered = true;
+      const isRight = opt === target.meaning;
+      [...box.children].forEach((el) => {
+        if (el.textContent === target.meaning) el.classList.add("correct");
+        else if (el === b && !isRight) el.classList.add("wrong");
+      });
+      progress[target.id] = isRight ? "done" : "review";
+      saveProgress();
+      document.getElementById("qz-explain").innerHTML =
+        `<div class="meaning">${isRight ? "正解！" : "不正解"}</div>` + renderDetailsHtml(target);
+    };
+    box.appendChild(b);
+  });
+}
+
+document.getElementById("qz-mark-ng").onclick = () => {
+  if (!currentQuiz) return;
+  progress[currentQuiz.target.id] = "review";
+  saveProgress();
+  document.getElementById("qz-explain").innerHTML = `<div class="notice">要復習に登録しました。</div>`;
+};
+document.getElementById("qz-next").onclick = buildQuizQuestion;
+
+function renderGrammarList() {
+  const wrap = document.getElementById("gr-list");
+  wrap.innerHTML = grammarList.map((g) => `
+    <div class="grammar-item">
+      <div class="grammar-title">${esc(g.title || g.word || "")}</div>
+      ${g.pattern ? `<div class="grammar-pattern">${esc(g.pattern)}</div>` : ""}
+      ${showGrammarNotes ? renderDetailsHtml(normalizeItem(g)) : ""}
+    </div>
+  `).join("");
+}
+
+document.getElementById("gr-toggle-all").onclick = () => {
+  showGrammarNotes = !showGrammarNotes;
+  renderGrammarList();
+};
+
+document.getElementById("gr-quiz-btn").onclick = () => {
+  const quizItems = grammarList.filter((g) => Array.isArray(g.choices) && g.choices.length && g.answer);
+  const g = shuffle(quizItems)[0];
+  if (!g) return;
+  const box = document.getElementById("gr-quiz-box");
+  box.style.display = "block";
+  box.innerHTML = `
+    <div class="meta">${esc(g.title || g.word || "")}</div>
+    <div class="grammar-title">${esc(g.question)}</div>
+    <div class="choices" id="gr-choices"></div>
+    <div class="note" id="gr-res" style="margin-top:8px;"></div>
+  `;
+  const cBox = document.getElementById("gr-choices");
+  shuffle(g.choices).forEach((ch) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "choice";
+    btn.textContent = ch;
+    btn.onclick = () => {
+      const ok = ch === g.answer;
+      [...cBox.children].forEach((el) => {
+        if (el.textContent === g.answer) el.classList.add("correct");
+        else if (el === btn && !ok) el.classList.add("wrong");
+      });
+      document.getElementById("gr-res").textContent =
+        `${ok ? "正解！" : "不正解（正解: " + g.answer + "）"} ${g.pattern || ""}`;
+    };
+    cBox.appendChild(btn);
+  });
+};
+
+document.getElementById("search-input").addEventListener("input", (e) => {
+  searchQuery = e.target.value.trim();
+  rebuildQueue();
+});
+document.getElementById("source-filter").addEventListener("change", (e) => {
+  sourceFilter = e.target.value;
+  rebuildQueue();
+});
+
+document.getElementById("export-btn").onclick = () => {
+  document.getElementById("io-box").value = JSON.stringify(progress, null, 2);
+};
+document.getElementById("import-btn").onclick = () => {
+  try {
+    const parsed = JSON.parse(document.getElementById("io-box").value);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      progress = parsed;
+      saveProgress();
+      renderFlash();
+    }
+  } catch {
+    alert("JSONが不正です");
+  }
+};
+
+function populateSources() {
+  const sources = [...new Set(allWords.map((w) => w.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+  const sel = document.getElementById("source-filter");
+  sel.innerHTML =
+    `<option value="">すべてのソース</option>` +
+    sources.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+}
+
+function applyVocabData(data, label) {
+  const rawItems = Array.isArray(data?.items) ? data.items : [];
+  const vocabItems = rawItems.filter((i) => i.kind !== "grammar").map(normalizeItem);
+  const grammarFromItems = rawItems
+    .filter((i) => i.kind === "grammar")
+    .map((g) => ({ ...g, title: g.title || g.word }));
+  const extraGrammar = Array.isArray(data?.grammar) ? data.grammar : [];
+
+  allWords = vocabItems.length ? vocabItems : FALLBACK_WORDS.map(normalizeItem);
+  grammarList = [...grammarFromItems, ...extraGrammar];
+  if (!grammarList.length) grammarList = FALLBACK_GRAMMAR;
+
+  document.getElementById("source-status").textContent =
+    `${label}（更新: ${data?.updatedAt || "-"}）`;
+  populateSources();
+  renderStats();
+  rebuildQueue();
+  renderGrammarList();
+  currentQuiz = null;
+}
+
+document.getElementById("json-file-input").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    applyVocabData(parsed, `データ元: 手動読込 (${file.name})`);
+  } catch {
+    alert("vocab.json の形式が不正です");
+  }
+});
+
+(async () => {
+  try {
+    const res = await fetch(`./vocab.json?t=${Date.now()}`);
+    if (!res.ok) throw new Error("fetch failed");
+    const data = await res.json();
+    applyVocabData(data, "データ元: ./vocab.json");
+  } catch {
+    allWords = FALLBACK_WORDS.map(normalizeItem);
+    grammarList = FALLBACK_GRAMMAR;
+    document.getElementById("source-status").textContent = "データ元: 内蔵サンプル（vocab.json 未検出）";
+    populateSources();
+    renderStats();
+    rebuildQueue();
+    renderGrammarList();
+  }
+})();
+</script>
+</body>
+</html>
